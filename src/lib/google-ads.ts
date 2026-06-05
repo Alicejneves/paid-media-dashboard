@@ -118,7 +118,7 @@ export async function syncGoogleAds(clientId: string, month?: string) {
 
   for (const row of kwRows) {
     const kw        = row.ad_group_criterion?.keyword?.text ?? ''
-    const matchType = row.ad_group_criterion?.keyword?.match_type ?? ''
+    const matchType = String(row.ad_group_criterion?.keyword?.match_type ?? '')
     const kSpend    = Number(row.metrics?.cost_micros ?? 0) / 1_000_000
     const kConv     = Number(row.metrics?.conversions ?? 0)
     const kCpa      = kConv > 0 ? kSpend / kConv : 0
