@@ -1,0 +1,163 @@
+// Prisma schema for Paid Media Dashboard
+// Run: prisma db push  (dev)  or  prisma migrate deploy  (prod)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Clients ──────────────────────────────────────────────────────────────────
+model Client {
+  id        String   @id @default(cuid())
+  name      String                        // "Dymapak"
+  slug      String   @unique              // "dymapak"  (used in URL)
+  logoText  String   @default("")         // "DY"  (2-letter mark)
+  createdAt DateTime @default(now())
+
+  users              User[]
+  googleAdsConfig    GoogleAdsConfig?
+  microsoftAdsConfig MicrosoftAdsConfig?
+  monthlyMetrics     MonthlyMetrics[]
+  campaigns          Campaign[]
+  keywords           Keyword[]
+  leads              Lead[]
+  notes              Note[]
+}
+
+// ─── Users (one per client, or admin) ────────────────────────────────────────
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(CLIENT)
+  clientId     String?
+  client       Client?  @relation(fields: [clientId], references: [id])
+  createdAt    DateTime @default(now())
+}
+
+enum Role {
+  ADMIN
+  CLIENT
+}
+
+// ─── API Credentials ─────────────────────────────────────────────────────────
+model GoogleAdsConfig {
+  id             String  @id @default(cuid())
+  clientId       String  @unique
+  client         Client  @relation(fields: [clientId], references: [id])
+  customerId     String  // Google Ads customer ID (no dashes)
+  developerToken String
+  oauthClientId  String
+  oauthClientSecret String
+  refreshToken   String
+  lastSyncedAt   DateTime?
+}
+
+model MicrosoftAdsConfig {
+  id              String  @id @default(cuid())
+  clientId        String  @unique
+  client          Client  @relation(fields: [clientId], references: [id])
+  customerId      String  // Microsoft Ads customer ID
+  accountId       String  // Microsoft Ads account ID
+  oauthClientId   String
+  oauthClientSecret String
+  refreshToken    String
+  tenantId        String  @default("common")
+  developerToken  String
+  lastSyncedAt    DateTime?
+}
+
+// ─── Monthly Metrics (one row per client × platform × month) ─────────────────
+model MonthlyMetrics {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id])
+  month       String   // "May 2025"
+  platform    Platform
+  spend       Float    @default(0)
+  impressions Float    @default(0)
+  clicks      Float    @default(0)
+  ctr         Float    @default(0)
+  cpc         Float    @default(0)
+  conversions Float    @default(0)
+  cpa         Float    @default(0)
+  roas        Float    @default(0)
+  ecommConversions Float @default(0)
+  formConversions  Float @default(0)
+
+  @@unique([clientId, platform, month])
+}
+
+// ─── Campaigns ────────────────────────────────────────────────────────────────
+model Campaign {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id])
+  month       String
+  platform    Platform
+  name        String
+  spend       Float    @default(0)
+  clicks      Float    @default(0)
+  impressions Float    @default(0)
+  conversions Float    @default(0)
+  cpa         Float    @default(0)
+
+  @@unique([clientId, platform, month, name])
+}
+
+// ─── Keywords ─────────────────────────────────────────────────────────────────
+model Keyword {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id])
+  month       String
+  platform    Platform
+  keyword     String
+  matchType   String
+  spend       Float    @default(0)
+  clicks      Float    @default(0)
+  impressions Float    @default(0)
+  conversions Float    @default(0)
+  cpa         Float    @default(0)
+
+  @@unique([clientId, platform, month, keyword, matchType])
+}
+
+// ─── Leads ────────────────────────────────────────────────────────────────────
+model Lead {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id])
+  month     String
+  platform  Platform
+  name      String
+  company   String   @default("")
+  date      String
+  campaign  String   @default("")
+  type      String   @default("")
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+}
+
+// ─── Notes ────────────────────────────────────────────────────────────────────
+model Note {
+  id         String @id @default(cuid())
+  clientId   String
+  client     Client @relation(fields: [clientId], references: [id])
+  month      String
+  summary    String @default("") @db.Text
+  nextSteps  String @default("") @db.Text
+  highlights String @default("") @db.Text
+  concerns   String @default("") @db.Text
+
+  @@unique([clientId, month])
+}
+
+enum Platform {
+  GOOGLE
+  MICROSOFT
+}
