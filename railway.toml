@@ -3,7 +3,7 @@ builder = "NIXPACKS"
 buildCommand = "npm install && npm run build"
 
 [deploy]
-startCommand = "npx prisma db push --accept-data-loss && npm start"
+startCommand = "npx prisma db push --accept-data-loss && ADMIN_EMAIL=${ADMIN_EMAIL:-admin@youragency.com} ADMIN_PASSWORD=${ADMIN_PASSWORD:-changeme123} npx tsx scripts/seed-admin.ts && npm start"
 healthcheckPath = "/api/health"
 healthcheckTimeout = 300
 restartPolicyType = "ON_FAILURE"
