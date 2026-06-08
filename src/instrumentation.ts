@@ -1,33 +1,43 @@
 /**
  * Next.js Instrumentation — runs once when the server starts.
- * Sets up the daily ad-data sync cron job.
+ * Sets up the daily ad-data sync using a pure setTimeout loop (no external deps).
  */
 export async function register() {
-  // Only run in Node.js (not Edge runtime) and only on the server
   if (process.env.NEXT_RUNTIME !== 'nodejs') return
 
-  const { default: cron } = await import('node-cron')
-  const cronSecret = process.env.CRON_SECRET
-  const appUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000'
+  const cronSecret = process.env.CRON_SECRET ?? ''
+  const appUrl = process.env.NEXTAUTH_URL ?? 'http://localhost:3000'
 
-  // Run every day at 06:00 UTC
-  cron.schedule('0 6 * * *', async () => {
-    console.log('[cron] Starting daily ad sync:', new Date().toISOString())
+  function msUntilNextRun(hour: number, minute = 0): number {
+    const now = new Date()
+    const next = new Date(now)
+    next.setUTCHours(hour, minute, 0, 0)
+    if (next <= now) next.setUTCDate(next.getUTCDate() + 1)
+    return next.getTime() - now.getTime()
+  }
+
+  async function runSync() {
+    console.log('[sync] Starting daily ad sync:', new Date().toISOString())
     try {
       const res = await fetch(`${appUrl}/api/sync/run`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-cron-secret': cronSecret ?? '',
+          'x-cron-secret': cronSecret,
         },
         body: JSON.stringify({}),
       })
       const data = await res.json()
-      console.log('[cron] Sync complete:', data.message)
+      console.log('[sync] Complete:', data.message)
     } catch (err) {
-      console.error('[cron] Sync failed:', err)
+      console.error('[sync] Failed:', err)
     }
-  }, { timezone: 'UTC' })
+    // Schedule the next run in ~24h
+    setTimeout(runSync, msUntilNextRun(6))
+  }
 
-  console.log('[cron] Daily sync scheduled at 06:00 UTC')
+  // Schedule first run at 06:00 UTC
+  const delay = msUntilNextRun(6)
+  setTimeout(runSync, delay)
+  console.log(`[sync] Daily sync scheduled — next run in ${Math.round(delay / 3600000)}h at 06:00 UTC`)
 }
